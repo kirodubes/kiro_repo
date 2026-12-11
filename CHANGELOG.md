@@ -1,5 +1,18 @@
 # CHANGELOG — kiro_repo
 
+## 2026.12.11
+
+### What Changed
+- Git history wiped: the repo is now one commit, and `.git` dropped from 1.4G to 23M. The old package files only took up space; nothing needs the history.
+- `cleanup.sh` now also deletes every tag, locally and on origin. A leftover `pre-multi-kernel` tag had kept the old history alive after the first wipe.
+
+### Technical Details
+- The pre-commit hook blocked the reset commit over three hardcoded home paths in `CHANGELOG.md` and `CLAUDE.md`; they now use `~/`, as in nemesis_repo.
+- `cleanup.sh` is copied from the canonical Kiro-HQ version (new `delete_tags` step before the gc).
+
+### Files Modified
+- `cleanup.sh`, `CHANGELOG.md`, `CLAUDE.md`
+
 ## 2026.06.14
 
 ### What Changed
