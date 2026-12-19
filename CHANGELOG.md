@@ -7,6 +7,9 @@
   current tree, force-pushes it and garbage-collects `.git`. Before, every publish added the package binaries to the
   history again (303M `.git` for 6 packages, ten days after the last wipe), so `cleanup.sh` had to be run by hand.
 - No more `git pull` at the start: this machine is the only one that publishes, so the local tree is the truth.
+- Weekday publishes are now normal commits that push only the changed packages; the squash to one commit (with
+  force-push and gc) runs once per Saturday. An orphan-commit push re-uploads the whole tree every time (2 minutes
+  for nemesis_repo, which shares this up.sh).
 - The full `git gc --prune=now` now runs only on Saturdays. Replaced package files stay in the local `.git` for at
   most a week. Measured: a publish here takes 8s; an orphan-commit push re-uploads the whole tree, which only hurts
   in the big nemesis_repo.
@@ -15,7 +18,10 @@
 - `git_commit_and_push`: `checkout --orphan __snapshot` + commit + `branch -M` + `push --force -u`, then
   `reflog expire --expire=now --all` and `gc --prune=now`. Skips everything when the tree is clean, HEAD is the only
   commit and it equals `origin/<branch>`.
-- The reflog expire + gc block is wrapped in `[[ "$(date +%u)" -eq 6 ]]`. New `.gitattributes` marks `*.zst` and
+- Squash when `date +%u` is 6 and the root commit is not dated today, so a second Saturday run commits normally;
+  else plain `push -u` when HEAD differs from `origin/<branch>`. Tested in a sandbox with a bare remote and a faked
+  `date`.
+- The reflog expire + gc runs only inside that Saturday squash. New `.gitattributes` marks `*.zst` and
   `*.sig` as `-delta`: they are already compressed, so git's delta search in gc and push only costs time.
 - Tested on a local clone with a bare stand-in remote: 39 commits → 1, `.git` 303M → 22M, a second run is a no-op.
 

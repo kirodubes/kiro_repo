@@ -9,10 +9,10 @@ set -euo pipefail
 #
 #   Purpose:
 #   - Publish kiro_repo: ensures the git remote is SSH (runs setup.sh if
-#     not), cleans __pycache__, runs repo.sh, then replaces the whole git
-#     history with ONE commit of the current tree and force-pushes it.
-#   - On Saturdays the local .git is then garbage-collected, so old
-#     package files never pile up for more than a week.
+#     not), cleans __pycache__, runs repo.sh, then commits
+#     and pushes. Once per Saturday it replaces the whole git history with
+#     ONE commit of the current tree, force-pushes it and garbage-collects
+#     .git, so old package files never pile up for more than a week.
 #
 #   Why: a package repo needs no history of its packages; every publish
 #   used to add the binaries again (303M .git for 6 packages). This machine
@@ -137,25 +137,30 @@ git_commit_and_push() {
     fi
 
     branch="$(git -C "${SCRIPT_DIR}" rev-parse --abbrev-ref HEAD)"
-    if [[ -z "$(git -C "${SCRIPT_DIR}" status --porcelain)" ]] \
-        && [[ "$(git -C "${SCRIPT_DIR}" rev-list --count HEAD)" -eq 1 ]] \
-        && [[ "$(git -C "${SCRIPT_DIR}" rev-parse HEAD)" == "$(git -C "${SCRIPT_DIR}" rev-parse "origin/${branch}" 2>/dev/null)" ]]; then
-        log_info "Nothing to publish — one commit, already on GitHub"
+    if [[ -n "$(git -C "${SCRIPT_DIR}" status --porcelain)" ]]; then
+        git -C "${SCRIPT_DIR}" commit -q -m "${COMMIT_MSG:-update}"
+    fi
+
+    # Weekly squash. A commit with a parent pushes only the changed packages; an orphan
+    # commit has no parent, so git uploads the whole tree again (737M in nemesis_repo, ~2 min).
+    # Once per Saturday: a root commit dated today means this Saturday's squash is already done.
+    if [[ "$(date +%u)" -eq 6 ]] \
+        && [[ "$(git -C "${SCRIPT_DIR}" log -1 --max-parents=0 --format=%cs HEAD)" != "$(date +%F)" ]]; then
+        log_section "Saturday: squash to one commit, force-push, gc"
+        # An orphan branch holds the current tree as the only commit; it then takes the branch's name.
+        git -C "${SCRIPT_DIR}" checkout -q --orphan __snapshot
+        git -C "${SCRIPT_DIR}" commit -q -m "${COMMIT_MSG:-update}"
+        git -C "${SCRIPT_DIR}" branch -M "${branch}"
+        git -C "${SCRIPT_DIR}" push --force -u origin "${branch}"
+        git -C "${SCRIPT_DIR}" reflog expire --expire=now --all
+        git -C "${SCRIPT_DIR}" gc --prune=now --quiet
+    elif [[ "$(git -C "${SCRIPT_DIR}" rev-parse HEAD)" != "$(git -C "${SCRIPT_DIR}" rev-parse "origin/${branch}" 2>/dev/null)" ]]; then
+        git -C "${SCRIPT_DIR}" push -u origin "${branch}"
+    else
+        log_info "Nothing to publish — already on GitHub"
         return 0
     fi
 
-    # An orphan branch holds the current tree as the only commit; it then takes the branch's name.
-    git -C "${SCRIPT_DIR}" checkout -q --orphan __snapshot
-    git -C "${SCRIPT_DIR}" commit -q -m "${COMMIT_MSG:-update}"
-    git -C "${SCRIPT_DIR}" branch -M "${branch}"
-    git -C "${SCRIPT_DIR}" push --force -u origin "${branch}"
-
-    # A full gc rewrites the whole pack, so it runs once a week; the replaced packages wait until then.
-    if [[ "$(date +%u)" -eq 6 ]]; then
-        log_section "Git gc (drop the old snapshots, Saturday only)"
-        git -C "${SCRIPT_DIR}" reflog expire --expire=now --all
-        git -C "${SCRIPT_DIR}" gc --prune=now --quiet
-    fi
     log_info ".git size now: $(du -sh "${SCRIPT_DIR}/.git" | cut -f1)"
 }
 
