@@ -1,5 +1,15 @@
 # CHANGELOG — kiro_repo
 
+## 2026.12.31
+
+### New look for the website
+
+**What Changed.** The page of the repo has the look of the Kiro website: dark and light, twelve accent colours, larger pictures and shorter text. It says first that nobody has to add this repo.
+
+**Technical Details.** `index.html`, `css/`, `dist/` and `assets/js/` are generated; the source is kept outside this repo.
+
+**Files Modified.** `index.html`, `css/style.css`, `dist/tailwind.css`, `assets/`
+
 ## 2026.12.19
 
 ### What Changed
