@@ -1,5 +1,15 @@
 # CHANGELOG — kiro_repo
 
+## 2027.01.02
+
+### Publishing takes a lock
+
+**What Changed.** Packages are now built side by side, so `up.sh` waits until no package is being copied in and no other publish is running.
+
+**Technical Details.** `lock_repo()` takes `~/.cache/kiro-build/repo-<name>.lock` alone; the builds take the same lock shared while they copy.
+
+**Files Modified.** `up.sh`
+
 ## 2026.12.31
 
 ### New look for the website
